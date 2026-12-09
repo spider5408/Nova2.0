@@ -1,0 +1,62 @@
+{
+  "name": "nova",
+  "productName": "Nova 2.0",
+  "version": "2.0.0",
+  "description": "Nova 2.0 — autonomous AI desktop agent powered by the Anthropic API",
+  "main": "./out/main/index.js",
+  "author": "Nova",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dist": "electron-vite build && electron-builder --win --x64",
+    "postinstall": "electron-builder install-app-deps"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "chrono-node": "^2.10.3",
+    "croner": "^11.1.0",
+    "drizzle-orm": "^0.45.4",
+    "playwright-core": "^1.65.2",
+    "sql.js": "^1.17.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@monaco-editor/react": "^4.7.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/sql.js": "^1.4.9",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "framer-motion": "^15.0.2",
+    "lucide-react": "^1.89.0",
+    "monaco-editor": "^0.58.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "build": {
+    "appId": "ai.nova.desktop",
+    "productName": "Nova 2.0",
+    "directories": { "output": "release" },
+    "files": ["out/**/*", "resources/**/*", "package.json"],
+    "asarUnpack": ["node_modules/sql.js/dist/*.wasm"],
+    "win": { "target": ["nsis"], "icon": "resources/icon.png" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+  }
+}
