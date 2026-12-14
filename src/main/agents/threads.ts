@@ -14,6 +14,7 @@ import { registry, ROLE_TOOLS } from '../tools/registry'
 import { fileLocks } from './locks'
 import { PROFILES, dynamicContext } from './profiles'
 import type { AgentRole, Thread } from '@shared/types'
+import { isContextBlock } from '@shared/context'
 import { errorMessage, uid } from '../util'
 
 interface Runner {
@@ -118,7 +119,7 @@ class ThreadManager {
     const project = projects.get(thread.projectId)
     const cwd = this.cwdFor(thread)
     const lastUser = [...messages.list(thread.id)].reverse().find((m) => m.role === 'user')
-    const query = (lastUser?.content as { type: string; text?: string }[] | undefined)?.map((b) => b.text ?? '').join(' ') ?? ''
+    const query = (lastUser?.content as { type: string; text?: string }[] | undefined)?.filter((b) => !isContextBlock(b)).map((b) => b.text ?? '').join(' ') ?? ''
     const timeout = setTimeout(() => {
       bus.toast('warning', `${thread.name}: stopped after the ${s.agentTimeoutMinutes}-minute agent timeout`)
       runner.controller.abort()
@@ -245,7 +246,7 @@ class ThreadManager {
     const transcript = list
       .map((m) => {
         const text = (m.content as { type: string; text?: string }[])
-          .filter((b) => b.type === 'text')
+          .filter((b) => b.type === 'text' && !isContextBlock(b))
           .map((b) => b.text)
           .join(' ')
         return text ? `${m.role}: ${text.slice(0, 1500)}` : ''

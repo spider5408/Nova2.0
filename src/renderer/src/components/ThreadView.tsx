@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { isContextBlock } from '@shared/context'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   Archive,
@@ -93,7 +94,7 @@ function Thinking({ text }: { text: string }): React.JSX.Element | null {
 function MessageView({ m, calls, assistantName }: { m: StoredMessage; calls: Map<string, ToolCallRecord>; assistantName: string }): React.JSX.Element | null {
   const blocks = m.content as Block[]
   if (m.role === 'user') {
-    const texts = blocks.filter((b) => b.type === 'text' && b.text)
+    const texts = blocks.filter((b) => b.type === 'text' && b.text && !isContextBlock(b))
     if (!texts.length) return null // tool results are shown on the tool chips
     return (
       <div className="flex justify-end">

@@ -17,6 +17,7 @@ import { PermissionDeniedError } from '../services/permissions'
 import { registry, toJsonSchema, type NovaTool, type ToolContext, type ToolOutput } from '../tools/registry'
 import { FALLBACK_CAPABLE, LEGACY_THINKING } from '@shared/models'
 import type { Thread } from '@shared/types'
+import { isContextBlock, wrapContext } from '@shared/context'
 import { errorMessage, truncate } from '../util'
 
 export interface RunHooks {
@@ -89,6 +90,19 @@ export function repairHistory(threadId: string): void {
   )
 }
 
+/**
+ * Persist this run's context into the user message that started it, before anything is sent.
+ * History stays append-only, so earlier turns (and their thinking blocks) never change.
+ */
+export function attachContext(threadId: string, context: string): void {
+  if (!context) return
+  const last = messages.list(threadId).at(-1)
+  if (!last || last.role !== 'user') return
+  const blocks = last.content as { type: string; text?: string }[]
+  if (blocks.some(isContextBlock)) return
+  messages.replaceContent(last.id, [...blocks, { type: 'text', text: wrapContext(context) }])
+}
+
 export function buildRequest(opts: RunOptions, history: BetaMessageParam[]): MessageCreateParamsNonStreaming {
   const s = getSettings()
   const model = opts.thread.model || s.defaultModel
@@ -101,10 +115,8 @@ export function buildRequest(opts: RunOptions, history: BetaMessageParam[]): Mes
   const params: MessageCreateParamsNonStreaming & { betas?: string[] } = {
     model,
     max_tokens: s.maxTokens,
-    system: [
-      { type: 'text', text: opts.system, cache_control: { type: 'ephemeral' } },
-      ...(opts.dynamicContext ? [{ type: 'text' as const, text: opts.dynamicContext }] : [])
-    ],
+    // Static for the whole conversation; per-turn context lives in the user messages (see attachContext).
+    system: [{ type: 'text', text: opts.system, cache_control: { type: 'ephemeral' } }],
     messages: history,
     tools,
     cache_control: { type: 'ephemeral' }
@@ -112,7 +124,14 @@ export function buildRequest(opts: RunOptions, history: BetaMessageParam[]): Mes
   if (LEGACY_THINKING.has(model)) {
     params.thinking = { type: 'enabled', budget_tokens: Math.min(8000, Math.floor(s.maxTokens / 2)) }
   } else {
-    params.thinking = { type: 'adaptive', display: s.showThinking ? 'summarized' : 'omitted' } as MessageCreateParamsNonStreaming['thinking']
+    // Safety net: if an old thinking block no longer matches its conversation prefix (e.g. history
+    // written by an earlier Nova version), drop that block instead of failing the whole request.
+    params.thinking = {
+      type: 'adaptive',
+      display: s.showThinking ? 'summarized' : 'omitted',
+      block_binding: { prefix_mismatch_behavior: 'drop_block' }
+    } as unknown as MessageCreateParamsNonStreaming['thinking']
+    betas.push('thinking-binding-controls-2026-08-01')
     params.output_config = { effort: opts.thread.effort || s.effort }
   }
   if (s.refusalFallback && FALLBACK_CAPABLE.has(model)) {
@@ -141,6 +160,7 @@ export async function runAgentLoop(opts: RunOptions): Promise<RunResult> {
   let streamRetries = 0
   let report: unknown
   repairHistory(thread.id)
+  attachContext(thread.id, opts.dynamicContext)
 
   for (let iteration = 0; iteration < maxIterations; iteration++) {
     await hooks.waitIfPaused()
